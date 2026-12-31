@@ -29,6 +29,8 @@ jobs:
     # (whose ref is the tag).
     if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
+    env:
+      GOPRIVATE: github.com/octaviosantacruz/productkit
     timeout-minutes: 10
     outputs:
       archive: ${{ steps.sign.outputs.archive }}
@@ -38,6 +40,10 @@ jobs:
           ref: main
           persist-credentials: false
 
+      - name: Configure read-only ProductKit access
+        env:
+          PRODUCTKIT_DEPLOY_KEY: ${{ secrets.PRODUCTKIT_DEPLOY_KEY }}
+        run: .github/scripts/productkit-access.sh
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod
