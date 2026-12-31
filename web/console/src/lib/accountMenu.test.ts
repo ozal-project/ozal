@@ -20,7 +20,8 @@ test("the tool summary names the usual grants in words", () => {
 test("a passkey line says which one opened this session", () => {
   const base = { id: "a", created_at: "2026-11-02T20:00:00Z" };
   assert.deepEqual(passkeyLine({ ...base, label: "Chrome on macOS", current: true }, "en-US"), { name: "Chrome on macOS", detail: "added Nov 2", current: true });
-  assert.equal(passkeyLine({ ...base, last_used_at: "2026-11-03T01:00:00Z" }, "en-US").detail, "added Nov 2 · last used Nov 3");
+  const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  assert.equal(passkeyLine({ ...base, last_used_at: "2026-11-03T01:00:00Z" }, "en-US").detail, `added ${day(base.created_at)} · last used ${day("2026-11-03T01:00:00Z")}`);
   assert.equal(passkeyLine({ ...base, label: "  " }, "en-US").name, "Passkey", "a blank label is not a name");
   assert.equal(passkeyLine(base, "en-US").detail, "added Nov 2 · not used yet");
 });
