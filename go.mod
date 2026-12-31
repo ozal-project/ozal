@@ -2,7 +2,7 @@ module github.com/ozal-project/ozal
 
 go 1.26.0
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 require (
 	github.com/coreos/go-oidc/v3 v3.21.0
@@ -10,8 +10,8 @@ require (
 	github.com/go-webauthn/webauthn v0.18.2
 	github.com/hashicorp/yamux v0.1.2
 	github.com/octaviosantacruz/productkit v0.1.0
-	golang.org/x/crypto v0.59.0
-	golang.org/x/net v0.63.0
+	golang.org/x/crypto v0.60.0
+	golang.org/x/net v0.64.0
 	golang.org/x/oauth2 v0.38.0
 	modernc.org/sqlite v1.63.0
 )
