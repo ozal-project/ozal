@@ -8,69 +8,49 @@
 // forged, replayed or expired one. Routes opt in with identity_assertion.
 //
 // Claims and Check are the pure core; Signer and the key file are the shell.
+// The shared wire contract and verifier live in productkit/assertion.
 package assertion
 
 import (
-	"errors"
-	"slices"
-	"strings"
+	"crypto/ed25519"
 	"time"
+
+	shared "github.com/octaviosantacruz/productkit/ozalassertion"
 )
 
 // Header carries the assertion to the application. The trust stage strips
 // any client-supplied copy, in every spelling.
-const Header = "X-Ozal-Assertion"
+const Header = shared.Header
 
 // Lifetime bounds how long an assertion is accepted. It covers one request,
 // with room for clock skew, and nothing more.
-const Lifetime = 60 * time.Second
+const Lifetime = shared.Lifetime
 
 // Claims is what the edge asserts. JSON names follow RFC 7519.
-type Claims struct {
-	Issuer   string   `json:"iss"`
-	Audience string   `json:"aud"`
-	Subject  string   `json:"sub"`
-	Email    string   `json:"email,omitempty"`
-	Name     string   `json:"name,omitempty"`
-	Groups   []string `json:"groups,omitempty"`
-	IssuedAt int64    `json:"iat"`
-	Expiry   int64    `json:"exp"`
-	ID       string   `json:"jti"`
-}
+type Claims = shared.Claims
 
 // Person is the authorized identity the claims describe.
-type Person struct {
-	Subject, Email, Name string
-	Groups               []string
-}
+type Person = shared.Person
 
 // Build returns the claims for one request. It never asserts an anonymous
 // visitor: an empty subject is an error.
 func Build(issuer, audience string, p Person, now time.Time, id string) (Claims, error) {
-	if issuer == "" || audience == "" || id == "" {
-		return Claims{}, errors.New("assertion: issuer, audience and id are required")
-	}
-	if p.Subject == "" {
-		return Claims{}, errors.New("assertion: no authenticated person to assert")
-	}
-	groups := slices.Clone(p.Groups)
-	slices.Sort(groups)
-	groups = slices.Compact(groups)
-	return Claims{
-		Issuer: issuer, Audience: audience, Subject: p.Subject, Email: p.Email, Name: p.Name, Groups: groups,
-		IssuedAt: now.Unix(), Expiry: now.Add(Lifetime).Unix(), ID: id,
-	}, nil
+	return shared.Build(issuer, audience, p, now, id)
 }
 
 // Rejection codes are stable for tests, logs and metrics.
 const (
-	RejectIssuer   = "issuer"
-	RejectAudience = "audience"
-	RejectExpired  = "expired"
-	RejectNotYet   = "not_yet_valid"
-	RejectLifetime = "lifetime"
-	RejectSubject  = "subject"
-	RejectID       = "id"
+	RejectMalformed = shared.RejectMalformed
+	RejectAlgorithm = shared.RejectAlgorithm
+	RejectKey       = shared.RejectKey
+	RejectSignature = shared.RejectSignature
+	RejectIssuer    = shared.RejectIssuer
+	RejectAudience  = shared.RejectAudience
+	RejectExpired   = shared.RejectExpired
+	RejectNotYet    = shared.RejectNotYet
+	RejectLifetime  = shared.RejectLifetime
+	RejectSubject   = shared.RejectSubject
+	RejectID        = shared.RejectID
 )
 
 // Check applies the rules a verifier must apply after the signature: the
@@ -78,21 +58,15 @@ const (
 // at most skew of clock difference, and a lifetime no longer than Lifetime.
 // It returns "" when the claims are acceptable, or a rejection code.
 func Check(c Claims, issuer, audience string, now time.Time, skew time.Duration) string {
-	switch {
-	case c.Issuer == "" || c.Issuer != issuer:
-		return RejectIssuer
-	case c.Audience == "" || c.Audience != audience:
-		return RejectAudience
-	case strings.TrimSpace(c.Subject) == "":
-		return RejectSubject
-	case strings.TrimSpace(c.ID) == "":
-		return RejectID
-	case c.Expiry-c.IssuedAt <= 0 || time.Duration(c.Expiry-c.IssuedAt)*time.Second > Lifetime:
-		return RejectLifetime
-	case now.Add(skew).Unix() < c.IssuedAt:
-		return RejectNotYet
-	case now.Add(-skew).Unix() >= c.Expiry:
-		return RejectExpired
-	}
-	return ""
+	return shared.Check(c, issuer, audience, now, skew)
+}
+
+// KeyID names a public key.
+func KeyID(public ed25519.PublicKey) string {
+	return shared.KeyID(public)
+}
+
+// ParsePublicKeyPEM reads a pinned public key.
+func ParsePublicKeyPEM(data []byte) (ed25519.PublicKey, error) {
+	return shared.ParsePublicKeyPEM(data)
 }
