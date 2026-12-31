@@ -18,9 +18,11 @@ test("the details name the tools, the console passkeys and a missing backup", ()
   assert.deepEqual(one?.rows.slice(0, 2), [["Tools", "Every tool except installing updates"], ["Console passkeys", "1 passkey"]]);
   assert.deepEqual(one?.rows[2], ["Last sign-in", "never"]);
   assert.equal(one?.noBackup, true, "a single console passkey has no backup");
-  const two = adminDetails({ id: "a1", tools: ["people"], passkeys: 2, last_used: "2026-11-03T01:24:00Z" }, "en-US");
+  const lastUsed = "2026-11-03T01:24:00Z";
+  const two = adminDetails({ id: "a1", tools: ["people"], passkeys: 2, last_used: lastUsed }, "en-US");
   assert.equal(two?.rows[1][1], "2 passkeys");
-  assert.match(two?.rows[2][1] ?? "", /Nov 3/);
+  const localStamp = new Date(lastUsed).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  assert.equal(two?.rows[2][1], localStamp);
   assert.equal(two?.noBackup, false);
   assert.equal(adminDetails({ id: "a1", passkeys: 1, disabled: true })?.noBackup, false, "a disabled account needs no backup warning");
 });
