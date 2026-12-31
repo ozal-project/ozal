@@ -20,6 +20,8 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-24.04
+    env:
+      GOPRIVATE: github.com/octaviosantacruz/productkit
     permissions:
       # Creating the draft release and uploading its assets.
       contents: write
@@ -33,6 +35,10 @@ jobs:
           # npm build tooling runs in this job; do not leave a write token in
           # .git/config. GoReleaser receives GITHUB_TOKEN in its own step.
           persist-credentials: false
+      - name: Configure read-only ProductKit access
+        env:
+          PRODUCTKIT_DEPLOY_KEY: ${{ secrets.PRODUCTKIT_DEPLOY_KEY }}
+        run: .github/scripts/productkit-access.sh
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod
@@ -92,6 +98,8 @@ jobs:
   sign:
     needs: release
     runs-on: ubuntu-24.04
+    env:
+      GOPRIVATE: github.com/octaviosantacruz/productkit
     timeout-minutes: 10
     # Required reviewers on this environment are the human gate before the
     # release key is used.
@@ -108,6 +116,10 @@ jobs:
         with:
           ref: ${{ github.ref }}
           persist-credentials: false
+      - name: Configure read-only ProductKit access
+        env:
+          PRODUCTKIT_DEPLOY_KEY: ${{ secrets.PRODUCTKIT_DEPLOY_KEY }}
+        run: .github/scripts/productkit-access.sh
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod
