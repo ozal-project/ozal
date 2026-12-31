@@ -3,10 +3,8 @@ package assertion
 import (
 	"crypto/ed25519"
 	"crypto/rand"
-	"crypto/sha256"
 	"crypto/x509"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
@@ -17,6 +15,7 @@ import (
 	"time"
 
 	"github.com/go-jose/go-jose/v4"
+	shared "github.com/octaviosantacruz/productkit/ozalassertion"
 )
 
 // KeyFile is the edge's signing key inside the configured key directory.
@@ -44,12 +43,6 @@ func NewSigner(key ed25519.PrivateKey) (*Signer, error) {
 		return nil, fmt.Errorf("assertion: %w", err)
 	}
 	return &Signer{key: key, kid: kid, signer: signer, random: rand.Reader, now: time.Now}, nil
-}
-
-// KeyID names a public key.
-func KeyID(public ed25519.PublicKey) string {
-	sum := sha256.Sum256(public)
-	return hex.EncodeToString(sum[:16])
 }
 
 // KeyID is this signer's key ID.
@@ -85,26 +78,7 @@ func (s *Signer) PublicKeyPEM() []byte {
 // Verify parses and checks an assertion against pinned keys, by key ID. It is
 // the reference an application can follow; Ozal uses it in its own tests.
 func Verify(token string, keys []ed25519.PublicKey, issuer, audience string, now time.Time, skew time.Duration) (Claims, string, error) {
-	signed, err := jose.ParseSignedCompact(token, []jose.SignatureAlgorithm{jose.EdDSA})
-	if err != nil || len(signed.Signatures) != 1 {
-		return Claims{}, "", errors.New("assertion: not a single-signature EdDSA JWS")
-	}
-	kid := signed.Signatures[0].Header.KeyID
-	for _, key := range keys {
-		if KeyID(key) != kid {
-			continue
-		}
-		payload, err := signed.Verify(key)
-		if err != nil {
-			return Claims{}, "", errors.New("assertion: signature does not verify")
-		}
-		var claims Claims
-		if err := json.Unmarshal(payload, &claims); err != nil {
-			return Claims{}, "", errors.New("assertion: malformed claims")
-		}
-		return claims, Check(claims, issuer, audience, now, skew), nil
-	}
-	return Claims{}, "", errors.New("assertion: signed with a key that is not pinned")
+	return shared.Verify(token, keys, issuer, audience, now, skew)
 }
 
 // LoadOrCreateKey reads the signing key from dir, creating the directory
@@ -175,23 +149,6 @@ func parseKey(data []byte) (ed25519.PrivateKey, error) {
 	key, ok := parsed.(ed25519.PrivateKey)
 	if !ok {
 		return nil, errors.New("assertion: signing key is not Ed25519")
-	}
-	return key, nil
-}
-
-// ParsePublicKeyPEM reads a pinned public key.
-func ParsePublicKeyPEM(data []byte) (ed25519.PublicKey, error) {
-	block, _ := pem.Decode(data)
-	if block == nil || block.Type != "PUBLIC KEY" {
-		return nil, errors.New("assertion: not a PEM public key")
-	}
-	parsed, err := x509.ParsePKIXPublicKey(block.Bytes)
-	if err != nil {
-		return nil, errors.New("assertion: public key cannot be parsed")
-	}
-	key, ok := parsed.(ed25519.PublicKey)
-	if !ok {
-		return nil, errors.New("assertion: public key is not Ed25519")
 	}
 	return key, nil
 }

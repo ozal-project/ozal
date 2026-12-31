@@ -52,3 +52,7 @@ config.json
 # Country flag SVGs, imported locally by scripts/flags/import.mjs; the login
 # host serves them when present and shows the country code otherwise.
 /internal/admin/loginhost/flags/
+
+# Local Go workspace for ProductKit development; do not commit.
+go.work
+go.work.sum
